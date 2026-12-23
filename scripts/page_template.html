@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signing guard demo</title>
+<meta name="claude:search" content="An interactive replay of a crypto wallet theft and the guard that stops it. Pick an attack, press Approve on a made-up wallet page, and watch the guard unlock a trusted original, compare the code and read the transaction before releasing or refusing a signature. White page with black and signal red. Also: blind signing, tampered wallet page, code integrity check.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..112,400..800&display=swap">
+<style>
+:root { color-scheme:light dark; --bg:light-dark(#fff,#0e0e0e); --ink:light-dark(#0b0b0b,#f4f4f4); --soft:light-dark(#5b5b5b,#b0b0b0); --line:light-dark(#cfcfcf,#3d3d3d); --plane:light-dark(#efefef,#1c1c1c); --red:light-dark(#d10027,#ff5a72) }
+:root[data-theme=light] { color-scheme:light } :root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box; min-width:0 }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 Archivo,Arial,sans-serif; overflow-x:clip }
+.band { padding:clamp(24px,3.4vw,48px) max(18px,calc((100vw - 1200px)/2)) }
+.top { border-top:12px solid var(--ink) }   .plane { background:var(--plane) }
+h1, h2 { font-stretch:112%; font-weight:800; line-height:1.05; letter-spacing:-.01em; text-wrap:balance; margin:0 0 12px }
+h1 { font-size:clamp(2rem,4.2vw,3.1rem) } h2 { font-size:clamp(1.5rem,2.6vw,2rem) }
+p { margin:0 0 14px; max-width:68ch } .soft { color:var(--soft) } [hidden] { display:none!important }
+label, legend { font-weight:700; padding:0; margin-bottom:6px; display:block }
+.set { display:grid; grid-template-columns:1fr auto; gap:14px 24px; align-items:end; margin:22px 0 10px }
+fieldset { border:0; margin:0; padding:0 }
+select, button, textarea { font:inherit; color:var(--ink); background:var(--bg); border:2px solid var(--ink); border-radius:0; min-height:48px; padding:9px 14px }
+select { width:100% } button { font-weight:700; cursor:pointer }
+.go { background:#e4002b; border-color:#e4002b; color:#fff; padding:9px 24px }
+.two { display:flex } .two label { margin:0; cursor:pointer } .two input { position:absolute; opacity:0 }
+.two span { display:grid; place-items:center; min-height:48px; padding:0 20px; border:2px solid var(--ink) } .two label + label span { border-left:0 }
+.two :checked + span { background:var(--ink); color:var(--bg) }
+:focus-visible, .two :focus-visible + span { outline:3px solid #2f7bff; outline-offset:2px }
+.stage { display:grid; grid-template-columns:1.2fr 1fr; gap:32px; margin-top:22px; align-items:start }
+figure { margin:0 } figcaption { font-weight:700; margin-bottom:8px }
+.shot { position:relative; border:2px solid var(--ink) } .shot img { display:block; width:100% }
+.hot { position:absolute; left:7.5%; top:70.6%; width:23.6%; height:9.7%; min-height:0; padding:0; background:none; border:0; border-radius:6px; animation:ring 1.6s infinite }
+@keyframes ring { from { box-shadow:0 0 0 0 #e4002b } to { box-shadow:0 0 0 14px #e4002b00 } }
+.under { display:flex; flex-wrap:wrap; gap:12px; margin-top:14px }
+ol { list-style:none; margin:0; padding:0 } #steps > li { border-top:2px solid var(--ink); padding:10px 0 14px } #steps > li.wait { opacity:.35 }
+#steps b { display:flex; justify-content:space-between; gap:12px } #steps ul { margin:6px 0 0; padding-left:18px } #steps .bad, .bad { color:var(--red) }
+pre { margin:8px 0 0; padding:10px 12px; background:var(--plane); font:13px/1.5 ui-monospace,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:190px; overflow-y:auto }
+pre .add { display:block; color:var(--red) } pre .cut { display:block; color:var(--soft); text-decoration:line-through }
+#end { font-size:1.6rem; font-weight:800; font-stretch:112%; line-height:1.1; border-top:8px solid var(--ink); padding-top:12px } #end.bad { border-color:#e4002b }
+.money { display:grid; grid-template-columns:1fr auto; gap:6px 18px; align-items:end; margin-top:26px; font-weight:700 }
+.track { grid-column:1/-1; height:26px; background:var(--line) } #bar { height:100%; width:100%; background:var(--ink); transition:width .9s }
+#left { font-size:1.5rem; font-variant-numeric:tabular-nums; line-height:1.1 }
+textarea { width:100%; height:330px; font:13px/1.5 ui-monospace,Consolas,monospace; resize:vertical } .try { display:grid; grid-template-columns:1.2fr 1fr; gap:32px } .hash { font:14px/1.5 ui-monospace,Consolas,monospace; overflow-wrap:anywhere; margin-bottom:16px }
+.how { display:grid; grid-template-columns:repeat(3,1fr); gap:28px } .how div { border-top:4px solid var(--ink); padding-top:12px } .how p { margin:4px 0 0 }
+table { border-collapse:collapse; width:100% } td, th { text-align:left; vertical-align:top; padding:10px 12px 10px 0; border-bottom:1px solid var(--line) } td:last-child { font-weight:700 }
+@media (max-width:820px) { .stage, .try, .how { grid-template-columns:minmax(0,1fr) } }
+@media (max-width:560px) { .set { grid-template-columns:minmax(0,1fr) } table { font-size:14px } }
+@media (prefers-reduced-motion:reduce) { .hot { animation:none; outline:2px solid #e4002b } #bar { transition:none } }
+</style>
+</head>
+<body>
+<section class="band top">
+  <h1>The screen looks right. The code behind it isn't.</h1>
+  <p>In 2025, attackers added hidden code to the wallet page used by the crypto exchange Bybit. Staff approved what looked like a routine transfer and lost about $1.5 billion. This guard checks the page and the transaction before it releases a signature.</p>
+  <div class="set">
+    <div><label for="pick">What is happening</label><select id="pick"></select></div>
+    <fieldset class="two-set"><legend>Signing guard</legend><div class="two">
+      <label><input type="radio" name="guard" value="off" id="off" checked><span>Off</span></label>
+      <label><input type="radio" name="guard" value="on" id="on"><span>On</span></label></div></fieldset>
+  </div>
+  <p id="story"></p>
+  <div class="stage">
+    <figure>
+      <figcaption>What the employee sees</figcaption>
+      <div class="shot"><img id="shot" alt=""><button class="hot" type="button" id="hot" aria-label="Approve and sign, on the wallet page"></button></div>
+      <div class="under"><button class="go" type="button" id="go">Approve and sign</button><button type="button" id="again" hidden></button></div>
+      <div class="money"><span>Larkfield's cold wallet</span><span id="left"></span><div class="track"><div id="bar"></div></div></div>
+    </figure>
+    <div><ol id="steps"></ol><div id="end" role="status"></div></div>
+  </div>
+</section>
+
+<section class="band plane">
+  <h2>Try to sneak a change past it</h2>
+  <p>This is the wallet page's real code. Edit anything, even one space. This check runs live in your browser.</p>
+  <div class="try">
+    <div><label for="code">wallet.js</label><textarea id="code" spellcheck="false"></textarea></div>
+    <div>
+      <b>Fingerprint of the trusted original</b><div class="hash" id="want"></div>
+      <b>Fingerprint of your version</b><div class="hash" id="got"></div>
+      <p id="match" role="status" style="font-size:1.5rem;font-weight:800;line-height:1.15"></p>
+      <button type="button" id="undo">Put the original back</button>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>Three things must hold before the key is used</h2>
+  <div class="how">
+    <div><b>The original is genuine</b><p>It sits on a separate encrypted partition that opens read-only for a moment, then locks. A reviewer's digital signature shows if anyone changed it.</p></div>
+    <div><b>The running code matches it</b><p>The guard reads every script from the browser itself. Downloading the site again could return a clean copy meant to fool a checker.</p></div>
+    <div><b>The transaction matches the screen</b><p>It must be a plain transfer to an approved recipient, under the limit, for the amount shown. This still works when the code is clean but the data is not.</p></div>
+  </div>
+</section>
+
+<section class="band plane">
+  <h2>Eight situations, with the guard on</h2>
+  <div id="table"></div>
+  <p style="margin-top:18px"><b>What it can't do.</b> It misses a scammer whom staff have already approved. It also refuses every update until someone reviews it. If the computer running the guard is taken over, the guard falls with it, so it belongs on a machine used for nothing else.</p>
+  <p class="soft">Larkfield, Tillkey and all addresses are made up, and nothing was sent to a blockchain. The replays are recordings of the real tool in Chrome, with the original on an encrypted (LUKS2) partition inside a virtual machine. Step timing is set for viewing.</p>
+</section>
+
+<script>
+{
+const D = /*DATA*/null;
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const eth = wei => (BigInt(wei) / 10n ** 18n).toLocaleString('en-US') + ' ETH';
+const image = b => 'data:image/png;base64,' + b;
+const short = text => text.replace(/0x[0-9a-fA-F]{40}/g, a => a.slice(0, 8) + '…' + a.slice(-6));
+let run = D.runs[1], turn = 0;
+
+function money(wei) { $('left').textContent = eth(wei); $('bar').style.width = Number(BigInt(wei) * 1000n / BigInt(D.balance)) / 10 + '%'; }
+
+function reset() {
+  turn++;
+  $('shot').src = image(run.before);
+  $('shot').alt = `Wallet page: approve transfer of ${run.screen.amount} to ${run.screen.recipient}`;
+  $('story').textContent = run.story;
+  $('steps').replaceChildren(...(on() ? ['Unlock the trusted original', 'Compare the running code', 'Read the transaction'] : ['Sign whatever the page asks']).map(t => {
+    const li = el('li', null, 'wait'); li.append(el('b', t)); return li; }));
+  $('end').textContent = 'Press Approve on the wallet page'; $('end').className = '';
+  $('again').hidden = true; $('hot').hidden = false; $('go').disabled = false; $('go').hidden = false;
+  money(D.balance);
+}
+const on = () => $('on').checked;
+
+function finish(li, word, bad, ...more) {
+  li.className = '';
+  li.firstChild.append(el('span', word, bad ? 'bad' : ''));
+  li.append(...more.filter(Boolean));
+}
+function list(items) { const ul = el('ul'); ul.append(...items.map(t => el('li', short(t)))); return ul; }
+function diff(problem) {
+  const pre = el('pre');
+  for (const line of problem.removed || []) pre.append(el('span', '- ' + line.trim(), 'cut'));
+  for (const line of problem.added || []) pre.append(el('span', '+ ' + line.trim(), 'add'));
+  return pre.childNodes.length ? pre : null;
+}
+
+async function play() {
+  reset();
+  const mine = turn, r = run.report, li = [...$('steps').children];
+  const wait = async ms => { await new Promise(f => setTimeout(f, calm ? 0 : ms)); return mine === turn; };
+  $('hot').hidden = true; $('go').disabled = true; $('end').textContent = '';
+  if (!on()) {
+    if (!await wait(700)) return;
+    finish(li[0], 'Signed', !harmless(), el('p', 'The page said: ' + `send ${run.screen.amount} to ${run.screen.recipient && short(run.screen.recipient)}.`),
+      el('p', 'The signature really did this: ' + short(meaning()) + '.'));
+    done(true); return;
+  }
+  if (!await wait(800)) return;
+  if (r.original.length) finish(li[0], 'Stop', true, list(r.original));
+  else finish(li[0], 'Genuine', false, el('p', 'Reviewer’s signature is valid. Partition locked again.', 'soft'));
+  if (r.original.length) { li[1].firstChild.append(el('span', 'Not reached')); li[2].firstChild.append(el('span', 'Not reached')); }
+  else {
+    if (!await wait(1100)) return;
+    if (r.code.length) finish(li[1], 'Changed', true, list(r.code.map(p => p.text)), ...r.code.map(diff),
+      run.name === 'one-target' && el('p', 'A separate download of the same file came back clean.'));
+    else finish(li[1], 'Match', false, el('p', 'Every page, script and style is identical to the original.', 'soft'));
+    if (!await wait(1300)) return;
+    finish(li[2], r.transaction.length ? 'Stop' : 'Allowed', r.transaction.length,
+      el('p', 'It would ' + short(meaning()) + '.'), r.transaction.length ? list(r.transaction) : null);
+  }
+  if (!await wait(900)) return;
+  done(r.released);
+}
+const meaning = () => { const m = run.report.meaning || D.runs[1].report.meaning; return m[0].toLowerCase() + m.slice(1); };
+const harmless = () => run.name === 'normal' || run.name === 'harmless-update';
+
+function done(signed) {
+  $('shot').src = image(on() ? run.refusedOrSigned : run.signed);
+  money(signed ? run.outcome.left_wei : D.balance);
+  const bad = signed && !harmless();
+  $('end').className = bad ? 'bad' : '';
+  $('end').textContent = signed ? `Signature released. ${run.outcome.text}.`
+    : harmless() ? 'Signature refused until someone reviews the update.' : 'Signature refused. No money moved.';
+  $('go').hidden = true;
+  $('again').hidden = false;
+  $('again').textContent = on() ? 'Replay' : 'Now try it with the guard on';
+}
+$('again').onclick = () => { const switching = !on(); $('on').checked = true; switching ? play() : reset(); $('go').hidden || $('go').focus(); };
+$('hot').onclick = $('go').onclick = play;
+$('off').onchange = $('on').onchange = reset;
+$('pick').append(...D.runs.map((r, i) => { const o = el('option', r.title); o.value = i; return o; }));
+$('pick').value = 1;
+$('pick').onchange = () => { run = D.runs[$('pick').value]; reset(); };
+reset();
+
+async function compare() {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode($('code').value));
+  const hash = [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+  $('got').textContent = hash;
+  const same = hash === D.hash;
+  $('match').className = $('got').className = same ? '' : 'bad'; $('got').classList.add('hash');
+  $('match').textContent = same ? 'Match. The code check passes.' : 'No match. No signature.';
+}
+$('want').textContent = D.hash;
+$('code').value = D.code;
+$('code').oninput = compare;
+$('undo').onclick = () => { $('code').value = D.code; compare(); };
+compare();
+window.claude?.hot?.snapshot?.(() => ({ code: $('code').value, pick: $('pick').value }));
+window.claude?.hot?.ready?.(d => { if (d?.code) { $('code').value = d.code; compare(); } if (d?.pick) { $('pick').value = d.pick; $('pick').onchange(); } });
+
+const table = el('table'), head = el('tr'); head.append(el('th', 'Situation'), el('th', 'Stopped by'), el('th', 'Signature')); table.append(head);
+for (const r of D.runs) {
+  const by = r.report.original.length ? ['Signed original'] : [r.report.code.length && 'Code', r.report.transaction.length && 'Transaction'].filter(Boolean);
+  const row = el('tr'), missed = r.name === 'approved-thief';
+  row.append(el('td', r.title), el('td', by.join(' and ').replace(' T', ' t') || (missed ? 'Nothing' : 'Nothing to stop')), el('td', r.report.released ? (missed ? 'Released, wrongly' : 'Released') : 'Refused', missed ? 'bad' : ''));
+  table.append(row);
+}
+$('table').append(table);
+}
+</script>
+</body>
+</html>
